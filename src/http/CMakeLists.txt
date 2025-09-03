@@ -9,6 +9,7 @@ add_executable(http_gate
     gateway_main.cpp 
     http_server.cpp
     req_handler.cpp
+    login_logic.cpp
     # grpc protos
     ${CMAKE_SOURCE_DIR}/proto/protocpp/status.grpc.pb.cc
     ${CMAKE_SOURCE_DIR}/proto/protocpp/status.pb.cc

@@ -6,9 +6,9 @@
 // #include <boost/beast.hpp>
 #include <boost/beast/http/message_generator.hpp>
 #include <boost/beast/http/string_body.hpp>
-#include <boost/beast/version.hpp>
 
 #include "http/dbm/gateway_dbm.hpp"
+#include "http/login_logic.hpp"
 #include "http/redis/gateway_redis.hpp"
 #include "http/rpc/status_rpc_client.hpp"
 #include "log/log_manager.hpp"
@@ -22,12 +22,7 @@ namespace chatroom::gateway {
 class ReqHandler : public std::enable_shared_from_this<ReqHandler> {
    public:
     explicit ReqHandler(std::shared_ptr<DBM> dbm, std::shared_ptr<RedisMgr> redis, std::shared_ptr<StatusRPCClient> rpc,
-                        uint pool_size = 4, uint16_t worker_id = 0)
-        : dbm_(std::move(dbm)),
-          redis_(std::move(redis)),
-          rpc_(std::move(rpc)),
-          uid_gen_(worker_id, 1577836800000),
-          pool_(pool_size) {}
+                        uint pool_size = 4, uint16_t worker_id = 0);
 
     ~ReqHandler() {
         pool_.stop();
@@ -51,6 +46,7 @@ class ReqHandler : public std::enable_shared_from_this<ReqHandler> {
     std::shared_ptr<DBM> dbm_;
     std::shared_ptr<RedisMgr> redis_;
     std::shared_ptr<StatusRPCClient> rpc_;
+    PipelineProcessor pipeline_;
 
     // 雪花uid生成器
     chatroom::UIDGenerator uid_gen_;
@@ -75,58 +71,6 @@ class ReqHandler : public std::enable_shared_from_this<ReqHandler> {
     boost::beast::http::message_generator PingLogic(boost::beast::http::request<boost::beast::http::string_body> &&req);
 };
 
-// Returns a bad request response (400)
-template <typename Body>
-boost::beast::http::message_generator BadRequest(boost::beast::http::request<Body> &&req, std::string_view prompt) {
-    boost::beast::http::response<boost::beast::http::string_body> res{boost::beast::http::status::bad_request,
-                                                                      req.version()};
-    res.set(boost::beast::http::field::server, BOOST_BEAST_VERSION_STRING);
-    res.set(boost::beast::http::field::content_type, "text/html");
-    res.keep_alive(req.keep_alive());
-    res.body() = std::string(prompt);
-    res.prepare_payload();
-    return res;
-}
-
-// Returns a forbidden response (403)
-template <typename Body>
-boost::beast::http::message_generator ForbiddenRequest(boost::beast::http::request<Body> &&req,
-                                                       std::string_view prompt) {
-    boost::beast::http::response<boost::beast::http::string_body> res{boost::beast::http::status::forbidden,
-                                                                      req.version()};
-    res.set(boost::beast::http::field::server, BOOST_BEAST_VERSION_STRING);
-    res.set(boost::beast::http::field::content_type, "text/html");
-    res.keep_alive(req.keep_alive());
-    res.body() = std::string(prompt);
-    res.prepare_payload();
-    return res;
-}
-
-// Returns a not found response (404)
-template <typename Body>
-boost::beast::http::message_generator NotFound(boost::beast::http::request<Body> &&req) {
-    boost::beast::http::response<boost::beast::http::string_body> res{boost::beast::http::status::not_found,
-                                                                      req.version()};
-    res.set(boost::beast::http::field::server, BOOST_BEAST_VERSION_STRING);
-    res.set(boost::beast::http::field::content_type, "text/html");
-    res.keep_alive(req.keep_alive());
-    res.body() = "The resource '" + std::string(req.target()) + "' was not found.";
-    res.prepare_payload();
-    return res;
-}
-
-// Returns a server error response (500)
-template <typename Body>
-boost::beast::http::message_generator ServerError(boost::beast::http::request<Body> &&req, std::string_view what) {
-    boost::beast::http::response<boost::beast::http::string_body> res{boost::beast::http::status::internal_server_error,
-                                                                      req.version()};
-    res.set(boost::beast::http::field::server, BOOST_BEAST_VERSION_STRING);
-    res.set(boost::beast::http::field::content_type, "text/html");
-    res.keep_alive(req.keep_alive());
-    res.body() = std::string(what);
-    res.prepare_payload();
-    return res;
-};
 }  // namespace chatroom::gateway
 
 #endif
