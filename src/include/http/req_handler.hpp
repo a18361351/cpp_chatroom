@@ -10,6 +10,7 @@
 #include "http/dbm/gateway_dbm.hpp"
 #include "http/login_logic.hpp"
 #include "http/redis/gateway_redis.hpp"
+#include "http/register_logic.hpp"
 #include "http/rpc/status_rpc_client.hpp"
 #include "log/log_manager.hpp"
 #include "utils/snowflake_id.hpp"
@@ -47,6 +48,7 @@ class ReqHandler : public std::enable_shared_from_this<ReqHandler> {
     std::shared_ptr<RedisMgr> redis_;
     std::shared_ptr<StatusRPCClient> rpc_;
     PipelineProcessor pipeline_;
+    RegisterPipeline reg_pl_;
 
     // 雪花uid生成器
     chatroom::UIDGenerator uid_gen_;
